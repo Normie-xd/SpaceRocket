@@ -10,9 +10,10 @@ import type { RocketDesign } from '../../types/rocket';
 interface RocketBuilderViewProps {
   onBack: () => void;
   onLaunch: (design: RocketDesign) => void;
+  onProgramFlight?: () => void;
 }
 
-export const RocketBuilderView: React.FC<RocketBuilderViewProps> = ({ onBack, onLaunch }) => {
+export const RocketBuilderView: React.FC<RocketBuilderViewProps> = ({ onBack, onLaunch, onProgramFlight }) => {
   const { currentDesign, setCurrentDesign, addComponent, removeComponent, updateComponent, reorderComponents } = useRocketStore();
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
 
@@ -106,6 +107,21 @@ export const RocketBuilderView: React.FC<RocketBuilderViewProps> = ({ onBack, on
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
+
+          {onProgramFlight && (
+            <button
+              className="btn-ghost"
+              onClick={onProgramFlight}
+              style={{
+                border: '1px solid var(--accent-cyan)',
+                color: 'var(--accent-cyan)',
+                padding: '8px 14px',
+                fontSize: 13
+              }}
+            >
+              🧠 Program Flight
+            </button>
+          )}
 
           <button
             className="btn-primary"

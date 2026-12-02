@@ -107,3 +107,32 @@ export interface SimulationConfig {
   enableAtmosphericTurbulence: boolean
   referenceFrame: 'ECI' | 'ECEF' | 'launchSite'
 }
+
+// ─── Programmable Flight Computer Types ──────────────────────────────────────
+export type GuidanceTriggerType = 'time' | 'altitude'
+
+export interface PitchWaypoint {
+  id: string
+  triggerType: GuidanceTriggerType
+  triggerValue: number       // seconds (if 'time') or meters (if 'altitude')
+  targetPitchDeg: number     // degrees from vertical (0 = straight up, 90 = horizon)
+  targetYawDeg?: number      // optional azimuth offset in degrees
+}
+
+export type BurnActionType = 'throttle' | 'cutoff' | 'ignite' | 'stage'
+
+export interface BurnSequenceEvent {
+  id: string
+  name: string
+  triggerType: GuidanceTriggerType
+  triggerValue: number       // seconds or meters
+  action: BurnActionType
+  throttle: number           // 0.0 to 1.0 (used when action === 'throttle' or 'ignite')
+}
+
+export interface FlightProgram {
+  name: string
+  mode: 'auto_gravity_turn' | 'custom_program'
+  pitchProgram: PitchWaypoint[]
+  burnSequence: BurnSequenceEvent[]
+}

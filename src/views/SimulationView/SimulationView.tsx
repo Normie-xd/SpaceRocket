@@ -13,7 +13,8 @@ interface SimulationViewProps {
 export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
   const { currentDesign } = useRocketStore();
   const { latestFrame, timeScale, state, pushTelemetry, pushEvent, resetSimulation, setState, setTimeScale } = useSimulationStore();
-  const { activeCelestialBody } = useMissionStore();
+  const { activeCelestialBody, flightProgram, launchSites, selectedLaunchSiteId } = useMissionStore();
+  const launchSite = launchSites.find((s) => s.id === selectedLaunchSiteId) || launchSites[0];
 
   const workerRef = useRef<Worker | null>(null);
   const design = currentDesign || ROCKET_PRESETS[1]; // Zephyr-1 default
@@ -64,7 +65,8 @@ export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
         type: 'INIT',
         design,
         body: activeCelestialBody || 'earth',
-        launchSiteLatitude: 28.6 // KSC latitude
+        launchSiteLatitude: launchSite?.latitude ?? 28.6,
+        flightProgram
       });
 
       worker.postMessage({ type: 'START' });
@@ -81,7 +83,7 @@ export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
       }
       resetSimulation();
     };
-  }, [design, activeCelestialBody, pushTelemetry, pushEvent, resetSimulation, setState]);
+  }, [design, activeCelestialBody, flightProgram, launchSite, pushTelemetry, pushEvent, resetSimulation, setState]);
 
   // Sync timescale with worker
   useEffect(() => {
@@ -113,7 +115,8 @@ export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
         type: 'INIT',
         design,
         body: activeCelestialBody || 'earth',
-        launchSiteLatitude: 28.6
+        launchSiteLatitude: launchSite?.latitude ?? 28.6,
+        flightProgram
       });
       workerRef.current.postMessage({ type: 'START' });
       resetSimulation();

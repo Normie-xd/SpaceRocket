@@ -14,15 +14,16 @@ import { StagingController } from './propulsion/StagingController';
 import { stateVectorsToKeplerian } from './dynamics/OrbitalMechanics';
 import { computeISA } from './atmosphere/ISA';
 import { computeEnginePerformance } from './propulsion/Engine';
-import type { TelemetryFrame, SimulationEvent } from '../types/simulation';
+import type { TelemetryFrame, SimulationEvent, FlightProgram } from '../types/simulation';
 import type { RocketDesign } from '../types/rocket';
-import type { CelestialBody } from '../types/celestial';
+import { CELESTIAL_BODIES, type CelestialBody } from '../types/celestial';
 
 export interface SimWorkerInitMessage {
   type: 'INIT';
   design: RocketDesign;
   body: CelestialBody;
   launchSiteLatitude: number;
+  flightProgram?: FlightProgram;
 }
 
 export interface SimWorkerCommandMessage {
@@ -39,12 +40,23 @@ let stagingController: StagingController | null = null;
 let currentState: SixDOFState | null = null;
 let rocketProps: RocketPhysicalProperties | null = null;
 let celestialBody: CelestialBody = 'earth';
+let activeFlightProgram: FlightProgram | null = null;
+let commandedThrottle = 1.0;
+let firedBurnEvents = new Set<string>();
 let maxQDetected = false;
 let maxQValue = 0;
 let karmanLineCrossed = false;
 
-function resetSim(design: RocketDesign, body: CelestialBody = 'earth', lat: number = 28.6): void {
+function resetSim(
+  design: RocketDesign,
+  body: CelestialBody = 'earth',
+  lat: number = 28.6,
+  flightProgram?: FlightProgram
+): void {
   celestialBody = body;
+  activeFlightProgram = flightProgram || null;
+  commandedThrottle = 1.0;
+  firedBurnEvents = new Set<string>();
   stagingController = new StagingController(design);
   maxQDetected = false;
   maxQValue = 0;
@@ -87,13 +99,14 @@ function resetSim(design: RocketDesign, body: CelestialBody = 'earth', lat: numb
   };
 
   // Launch pad position in ECI (equatorial plane for clean local-vertical alignment)
-  const earthRadius = 6_371_000;
+  const bodyData = CELESTIAL_BODIES[body] || CELESTIAL_BODIES.earth;
   const latRad = (lat * Math.PI) / 180.0;
-  const r0 = earthRadius;
+  const r0 = bodyData.radius;
   const initialPos = new Vector3D(r0, 0, 0);
 
-  // Initial surface velocity due to Earth rotation at launch latitude: v = omega x r
-  const vRot = 7.292115e-5 * r0 * Math.cos(latRad);
+  // Initial surface velocity due to celestial body rotation at launch latitude
+  const omega = bodyData.rotationPeriod !== 0 ? (2 * Math.PI) / bodyData.rotationPeriod : 0;
+  const vRot = omega * r0 * Math.cos(latRad);
   const initialVel = new Vector3D(0, vRot, 0);
 
   // Initial attitude: pointing straight up along +X (local vertical)
@@ -118,31 +131,81 @@ function resetSim(design: RocketDesign, body: CelestialBody = 'earth', lat: numb
 function physicsStep(): void {
   if (!currentState || !rocketProps || !stagingController) return;
 
+  // Evaluate Programmable Burn Sequence Events
+  if (activeFlightProgram && activeFlightProgram.mode === 'custom_program') {
+    for (const ev of activeFlightProgram.burnSequence) {
+      if (firedBurnEvents.has(ev.id)) continue;
+      const metric = ev.triggerType === 'time' ? currentState.time : currentState.altitude;
+      if (metric >= ev.triggerValue) {
+        firedBurnEvents.add(ev.id);
+        if (ev.action === 'throttle') {
+          commandedThrottle = Math.max(0, Math.min(1, ev.throttle));
+          emitEvent('custom', currentState.altitude, `Flight Computer: ${ev.name} (Throttle ${Math.round(commandedThrottle * 100)}%)`);
+        } else if (ev.action === 'cutoff') {
+          commandedThrottle = 0;
+          emitEvent('mainEngineCutoff', currentState.altitude, `Programmed Cutoff: ${ev.name}`);
+        } else if (ev.action === 'ignite') {
+          commandedThrottle = Math.max(0.05, Math.min(1, ev.throttle || 1.0));
+          emitEvent('secondStageIgnition', currentState.altitude, `Programmed Ignition: ${ev.name}`);
+        } else if (ev.action === 'stage') {
+          if (stagingController.activeStageIndex < stagingController.stages.length - 1) {
+            const shedMass = stagingController.separateStage();
+            currentState.mass = Math.max(rocketProps.dryMass, currentState.mass - shedMass);
+            emitEvent('stageSeparation', currentState.altitude, `Programmed Stage Separation: ${ev.name}`);
+          }
+        }
+      }
+    }
+  }
+
   const stage = stagingController.getActiveStage();
   let thrustVac = 0;
   let massFlow = 0;
 
-  if (stage && stage.isIgnited && !stage.isSpent) {
+  if (stage && stage.isIgnited && !stage.isSpent && commandedThrottle > 0) {
     for (const eng of stage.engines) {
-      const perf = computeEnginePerformance(eng.parameters, 0, 1.0);
+      const perf = computeEnginePerformance(eng.parameters, 0, commandedThrottle);
       thrustVac += perf.thrust;
       massFlow += perf.massFlowRate;
     }
   }
 
-  // Guidance: Gravity Turn Pitch Program
-  // Pitch over gently between 1 km and 60 km
+  // Guidance: Custom Programmable Pitch Curve OR Auto Gravity Turn
   let targetPitch = 0;
   const alt = currentState.altitude;
-  if (alt > 1000 && alt < 70000) {
-    const fraction = (alt - 1000) / 69000;
-    targetPitch = 85.0 * Math.sqrt(fraction); // Gravity turn curve
-  } else if (alt >= 70000) {
-    targetPitch = 85.0; // Near horizontal orbital burn
+
+  if (activeFlightProgram && activeFlightProgram.mode === 'custom_program' && activeFlightProgram.pitchProgram.length > 0) {
+    const wps = [...activeFlightProgram.pitchProgram].sort((a, b) => a.triggerValue - b.triggerValue);
+    const firstMetric = wps[0].triggerType === 'time' ? currentState.time : alt;
+    if (firstMetric <= wps[0].triggerValue) {
+      targetPitch = wps[0].targetPitchDeg;
+    } else if (firstMetric >= wps[wps.length - 1].triggerValue) {
+      targetPitch = wps[wps.length - 1].targetPitchDeg;
+    } else {
+      for (let i = 0; i < wps.length - 1; i++) {
+        const w0 = wps[i];
+        const w1 = wps[i + 1];
+        const m0 = w0.triggerType === 'time' ? currentState.time : alt;
+        if (m0 >= w0.triggerValue && m0 <= w1.triggerValue) {
+          const span = Math.max(1e-6, w1.triggerValue - w0.triggerValue);
+          const frac = (m0 - w0.triggerValue) / span;
+          targetPitch = w0.targetPitchDeg + frac * (w1.targetPitchDeg - w0.targetPitchDeg);
+          break;
+        }
+      }
+    }
+  } else {
+    // Default Auto Gravity Turn: pitch over gently between 1 km and 70 km
+    if (alt > 1000 && alt < 70000) {
+      const fraction = (alt - 1000) / 69000;
+      targetPitch = 85.0 * Math.sqrt(fraction);
+    } else if (alt >= 70000) {
+      targetPitch = 85.0;
+    }
   }
 
   const guidance: GuidanceCommand = {
-    throttle: stage?.isSpent ? 0.0 : 1.0,
+    throttle: stage?.isSpent ? 0.0 : commandedThrottle,
     gimbalPitchDeg: 0,
     gimbalYawDeg: 0,
     targetPitchDeg: targetPitch
@@ -268,7 +331,7 @@ self.onmessage = (e: MessageEvent) => {
   const msg = e.data;
   switch (msg.type) {
     case 'INIT':
-      resetSim(msg.design, msg.body, msg.launchSiteLatitude);
+      resetSim(msg.design, msg.body, msg.launchSiteLatitude, msg.flightProgram);
       break;
     case 'START':
       isRunning = true;

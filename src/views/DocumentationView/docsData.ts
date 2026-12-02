@@ -124,6 +124,74 @@ export const REAL_WORLD_ENGINES: EngineSpec[] = [
     massKg: 5480,
     twrVacuum: 77,
     description: 'Dual-combustion chamber engine utilizing oxygen-rich staged combustion at extreme chamber pressures.'
+  },
+  {
+    id: 'f-1',
+    name: 'Rocketdyne F-1',
+    manufacturer: 'Rocketdyne',
+    vehicle: 'Saturn V S-IC First Stage',
+    propellants: 'RP-1 / LOX',
+    cycle: 'Gas Generator (Turbine Exhaust Film Cooling)',
+    thrustSeaLevelKn: 6770,
+    thrustVacuumKn: 7770,
+    ispSeaLevelSec: 263,
+    ispVacuumSec: 304,
+    chamberPressureBar: 70,
+    expansionRatio: 16,
+    massKg: 8400,
+    twrVacuum: 94,
+    description: 'The most powerful single-combustion-chamber liquid rocket engine ever flown, lifting Apollo astronauts to the Moon.'
+  },
+  {
+    id: 'vulcain-2',
+    name: 'Vulcain 2',
+    manufacturer: 'ArianeGroup / Safran',
+    vehicle: 'Ariane 5 Core Stage',
+    propellants: 'LH2 / LOX',
+    cycle: 'Gas Generator',
+    thrustSeaLevelKn: 960,
+    thrustVacuumKn: 1359,
+    ispSeaLevelSec: 318,
+    ispVacuumSec: 434,
+    chamberPressureBar: 117,
+    expansionRatio: 58.5,
+    massKg: 2100,
+    twrVacuum: 66,
+    description: 'High-thrust cryogenic core stage engine designed to burn from sea level through upper atmospheric ascent.'
+  },
+  {
+    id: 'be-4',
+    name: 'BE-4',
+    manufacturer: 'Blue Origin',
+    vehicle: 'New Glenn / Vulcan Centaur',
+    propellants: 'LCH4 (Liquid Methane) / LOX',
+    cycle: 'Oxygen-Rich Staged Combustion',
+    thrustSeaLevelKn: 2400,
+    thrustVacuumKn: 2700,
+    ispSeaLevelSec: 310,
+    ispVacuumSec: 340,
+    chamberPressureBar: 134,
+    expansionRatio: 20,
+    massKg: 2300,
+    twrVacuum: 120,
+    description: 'High-thrust reusable methalox booster engine engineered for moderate chamber pressure and long service life.'
+  },
+  {
+    id: 'vinci',
+    name: 'Vinci',
+    manufacturer: 'ArianeGroup',
+    vehicle: 'Ariane 6 Upper Stage',
+    propellants: 'LH2 / LOX',
+    cycle: 'Expander Cycle',
+    thrustSeaLevelKn: 0,
+    thrustVacuumKn: 180,
+    ispSeaLevelSec: 180,
+    ispVacuumSec: 457,
+    chamberPressureBar: 60.8,
+    expansionRatio: 243,
+    massKg: 550,
+    twrVacuum: 33,
+    description: 'Restartable cryogenic upper-stage engine featuring a deployable carbon-carbon nozzle extension for extreme vacuum efficiency.'
   }
 ];
 
@@ -177,6 +245,36 @@ export const AEROSPACE_MATERIALS: MaterialSpec[] = [
     ultimateStrengthMpa: 950,
     maxServiceTempK: 670,
     applications: 'Engine gimbal mounts, titanium grid fins for atmospheric guidance, high-stress structural joints.'
+  },
+  {
+    id: 'pica-x',
+    name: 'PICA-X (Phenolic-Impregnated Carbon Ablator)',
+    category: 'Thermal Protection System (TPS)',
+    densityKgM3: 270,
+    yieldStrengthMpa: 12,
+    ultimateStrengthMpa: 18,
+    maxServiceTempK: 3300,
+    applications: 'Dragon capsule heat shields, high-energy lunar/interplanetary atmospheric re-entry thermal protection.'
+  },
+  {
+    id: 'rcc',
+    name: 'Reinforced Carbon-Carbon (RCC)',
+    category: 'Ultra-High-Temp Composite',
+    densityKgM3: 1650,
+    yieldStrengthMpa: 95,
+    ultimateStrengthMpa: 130,
+    maxServiceTempK: 2100,
+    applications: 'Space Shuttle nose cap and wing leading edges, radiation-cooled upper-stage rocket nozzle extensions.'
+  },
+  {
+    id: 'nomex-frsi',
+    name: 'Nomex Felt Reusable Surface Insulation',
+    category: 'Thermal Insulation Blanket',
+    densityKgM3: 86,
+    yieldStrengthMpa: 4,
+    ultimateStrengthMpa: 8,
+    maxServiceTempK: 670,
+    applications: 'Leeward vehicle fuselage thermal blankets, avionics bay acoustic and convective heat shielding.'
   }
 ];
 
@@ -315,6 +413,111 @@ Proposed by Walter Hohmann in 1925, this is the most fuel-efficient two-impulse 
 
 - **LCH4 / LOX (Methalox)**:
   The modern sweet spot chosen by SpaceX (Raptor), Blue Origin (BE-4), and Rocket Lab (Neutron). Clean combustion with zero soot enables hundreds of reuses without teardown. Boiling point (111 K) is close to LOX (90 K), allowing simplified common bulkheads.
+`
+  },
+  {
+    id: 'gravity-turn-ascent',
+    category: 'orbital',
+    title: 'Gravity Turn Theory & Optimal Ascent Profiles',
+    subtitle: 'How orbital rockets convert vertical liftoff into 7.8 km/s horizontal velocity',
+    content: `
+### Why Rockets Tilt Sideways
+
+Reaching orbit is **not** primarily about going high—space is only 100 km up. Reaching orbit is about going **fast sideways** ($\\sim 7,800\\text{ m/s}$ in Low Earth Orbit) so that as gravity pulls the spacecraft downward, the Earth's curved surface falls away at the exact same rate.
+
+---
+
+### Phases of an Optimal Gravity Turn
+
+1. **Vertical Tower Clearance (0 – 1 km)**:
+   The vehicle climbs vertically to clear the umbilical tower and build dynamic stability.
+2. **Pitch-Over Kick ($1\\text{ km} \\to 5\\text{ km}$)**:
+   A small $2^\\circ\\text{–}8^\\circ$ pitch maneuver tilts the thrust vector slightly downrange.
+3. **Zero-Lift Gravity Turn ($5\\text{ km} \\to 60\\text{ km}$)**:
+   By aligning the nose with the velocity vector (zero angle of attack, $\\alpha \\approx 0^\\circ$), aerodynamic bending loads on the slender fuselage are minimized while gravity naturally bends the trajectory toward the horizon.
+4. **Upper-Stage Orbital Insertion ($>70\\text{ km}$)**:
+   Above the dense atmosphere, the upper stage pitches nearly horizontal ($80^\\circ\\text{–}90^\\circ$) to raise periapsis above the atmosphere.
+`
+  },
+  {
+    id: 'nozzle-expansion-ratios',
+    category: 'propulsion',
+    title: 'De Laval Nozzles: Expansion Ratios & Ambient Pressure',
+    subtitle: 'Why sea-level boosters and vacuum upper stages look completely different',
+    content: `
+### The Thrust Equation
+
+Total rocket thrust combines momentum thrust and pressure thrust:
+
+$$F = \\dot{m} v_e + (p_e - p_a) A_e$$
+
+Where $p_e$ is nozzle exit pressure, $p_a$ is ambient atmospheric pressure, and $A_e$ is exit area.
+
+---
+
+### Over-Expanded vs. Under-Expanded Flow
+
+- **Sea-Level Boosters ($\\epsilon = 15\\text{–}35$)**:
+  At sea level ($p_a = 101.3\\text{ kPa}$), if the nozzle expands too far ($p_e \\ll p_a$), outside air pushes inward on the exhaust jet, causing **flow separation** and violent side loads.
+- **Vacuum Upper Stages ($\\epsilon = 80\\text{–}250$)**:
+  In space ($p_a \\approx 0$), a giant bell extracts maximum thermal energy into axial velocity ($v_e$), boosting $I_{sp}$ by 30–60 seconds.
+`
+  },
+  {
+    id: 'twr-and-max-q',
+    category: 'aerodynamics',
+    title: 'Thrust-to-Weight Ratio (TWR) & Max-Q Throttle Buckets',
+    subtitle: 'Balancing gravity losses against aerodynamic structural loads',
+    content: `
+### Optimal Booster vs. Upper-Stage TWR
+
+- **Liftoff TWR ($1.20 \\text{ to } 1.60$)**:
+  If $\\text{TWR} \\le 1.0$, the rocket cannot leave the pad. A low TWR ($1.05$) wastes huge propellant fighting gravity (**gravity drag**). Typical orbital boosters target $1.25\\text{–}1.45$.
+- **Upper-Stage TWR ($0.60 \\text{ to } 1.10$)**:
+  Once the booster has lofted the upper stage above the atmosphere and imparted horizontal velocity, the upper stage can safely fly with $\\text{TWR} < 1.0$ using a smaller, lighter engine!
+
+---
+
+### Max-Q (Maximum Dynamic Pressure)
+
+$$q = \\frac{1}{2} \\rho v^2$$
+
+As the rocket accelerates ($v$ rises) while climbing out of the atmosphere ($\\rho$ drops), aerodynamic pressure $q$ peaks around $10\\text{–}14\\text{ km}$ altitude ($\\sim 28\\text{–}35\\text{ kPa}$). Vehicles like the Space Shuttle and Falcon 9 execute a **throttle bucket** (throttling down to ~70% through Max-Q) to protect the payload fairing.
+`
+  },
+  {
+    id: 'reentry-thermal-protection',
+    category: 'materials',
+    title: 'Atmospheric Re-Entry & Heat Shield Sizing',
+    subtitle: 'Surviving stagnation temperatures above 3,000 K',
+    content: `
+### Aerodynamic Heating Physics
+
+During hypersonic entry ($M > 5$), kinetic energy ($\\frac{1}{2} m v^2$) compresses and dissociates air ahead of the bow shock. Convective heat flux scales roughly with:
+
+$$\\dot{q}_{stag} \\propto \\sqrt{\\frac{\\rho}{R_n}} \\, v^3$$
+
+Notice the **cubic dependence on velocity ($v^3$)** and inverse square-root dependence on nose radius ($R_n$):
+- **Blunt bodies** (capsules) push the shockwave away from the skin, radiating heat into the wake rather than the hull.
+- **Ablative shields (PICA-X)** absorb heat through pyrolysis and outgassing, carrying thermal energy away from the structure.
+`
+  },
+  {
+    id: 'programmable-flight-guide',
+    category: 'orbital',
+    title: 'Programmable Flight Computer & Multi-Body Missions',
+    subtitle: 'Designing custom pitch curves, throttle buckets, and interplanetary launches',
+    content: `
+### Programming Your Mission in SpaceRocket
+
+Use the **Flight Computer & Mission Planner** (accessible from the Main Menu or Rocket Builder) to replace the default gravity turn with your own guidance script:
+
+1. **Celestial Body Selection**:
+   Test your vehicle on **Earth** ($9.81\\text{ m/s}^2$, ISA atmosphere), **Moon** ($1.62\\text{ m/s}^2$, vacuum), **Mars** ($3.72\\text{ m/s}^2$, thin $\\text{CO}_2$), **Venus**, **Titan**, and more.
+2. **Custom Pitch Guidance Curve**:
+   Add altitude-triggered or time-triggered pitch waypoints ($0^\\circ$ vertical to $90^\\circ$ horizontal). The flight computer linearly interpolates target pitch attitude at 50 Hz.
+3. **Burn & Staging Sequencer**:
+   Schedule **Max-Q throttle buckets**, **coast phases (MECO)**, **orbital circularization restarts**, and **automated stage separations** at exact mission elapsed times or altitudes.
 `
   }
 ];

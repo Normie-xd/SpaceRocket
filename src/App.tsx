@@ -3,9 +3,10 @@ import { RocketBuilderView } from './views/RocketBuilder/RocketBuilderView'
 import { SimulationView } from './views/SimulationView/SimulationView'
 import { DocumentationView } from './views/DocumentationView/DocumentationView'
 import { AnalysisView } from './views/AnalysisView/AnalysisView'
+import { FlightProgramView } from './views/FlightProgramView/FlightProgramView'
 import { SettingsModal } from './views/SettingsModal'
 
-type View = 'splash' | 'builder' | 'simulation' | 'analysis' | 'docs'
+type View = 'splash' | 'builder' | 'program' | 'simulation' | 'analysis' | 'docs'
 
 function App(): JSX.Element {
   const [view, setView] = useState<View>('splash')
@@ -19,6 +20,13 @@ function App(): JSX.Element {
       {view === 'builder' && (
         <RocketBuilderView
           onBack={() => setView('splash')}
+          onLaunch={() => setView('simulation')}
+          onProgramFlight={() => setView('program')}
+        />
+      )}
+      {view === 'program' && (
+        <FlightProgramView
+          onBack={() => setView('builder')}
           onLaunch={() => setView('simulation')}
         />
       )}
@@ -56,6 +64,13 @@ function SplashScreen({ onNavigate, onOpenSettings }: SplashScreenProps): JSX.El
             description="Design your rocket from real engineering parameters"
             accent="var(--accent-cyan)"
             onClick={() => onNavigate('builder')}
+          />
+          <NavCard
+            icon="🧠"
+            title="Flight Computer"
+            description="Program custom pitch curves, burn sequences & target bodies"
+            accent="var(--accent-purple)"
+            onClick={() => onNavigate('program')}
           />
           <NavCard
             icon="🌍"
