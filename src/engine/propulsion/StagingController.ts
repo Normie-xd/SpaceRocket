@@ -37,7 +37,16 @@ export class StagingController {
   }
 
   private buildStagesFromDesign(design: RocketDesign): void {
-    // Collect stages based on separators or grouped components
+    // If ordered top-to-bottom (fairing/noseCone/payload first), reverse so Stage 1 (bottom booster) is built first
+    const isTopDown =
+      design.components.length > 0 &&
+      (design.components[0].type === 'noseCone' ||
+        design.components[0].type === 'fairing' ||
+        design.components[0].type === 'payload');
+
+    const orderedComponents = isTopDown ? [...design.components].reverse() : [...design.components];
+
+    // Collect stages based on separators
     let currentStageIndex = 0;
     let currentStage: StageDefinition = {
       stageIndex: currentStageIndex,
@@ -52,7 +61,7 @@ export class StagingController {
       isJettisoned: false
     };
 
-    for (const comp of design.components) {
+    for (const comp of orderedComponents) {
       if (comp.type === 'separator') {
         const sep = comp as Separator;
         currentStage.separator = sep;

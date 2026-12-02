@@ -130,6 +130,12 @@ export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
         rocketPitchDeg={latestFrame?.pitch || 0}
         rocketYawDeg={latestFrame?.yaw || 0}
         rocketRollDeg={latestFrame?.roll || 0}
+        thrust={latestFrame?.thrust || 0}
+        atmosphericPressure={latestFrame?.atmosphericPressure ?? 101325}
+        atmosphericDensity={latestFrame?.atmosphericDensity ?? 1.225}
+        mach={latestFrame?.mach || 0}
+        dynamicPressure={latestFrame?.dynamicPressure || 0}
+        stagnationTemperature={latestFrame?.stagnationTemperature ?? 288.15}
       />
 
       {/* Flight Telemetry HUD Overlay */}

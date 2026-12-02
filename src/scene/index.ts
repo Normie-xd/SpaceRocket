@@ -19,6 +19,7 @@ export * from './SceneManager';
 export * from './bodies/Starfield';
 export * from './bodies/Earth';
 export * from './environment/LaunchPad';
+export * from './environment/DynamicSky';
 export * from './rocket/ProceduralRocketMesh';
 export * from './effects/ExhaustPlume';
 export * from './effects/ShockwaveCone';

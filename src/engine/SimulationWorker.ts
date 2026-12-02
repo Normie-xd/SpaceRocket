@@ -86,17 +86,18 @@ function resetSim(design: RocketDesign, body: CelestialBody = 'earth', lat: numb
     momentOfInertiaRoll: Math.max(50, I_roll)
   };
 
-  // Launch pad position in ECI (on equator/specified latitude)
+  // Launch pad position in ECI (equatorial plane for clean local-vertical alignment)
   const earthRadius = 6_371_000;
   const latRad = (lat * Math.PI) / 180.0;
   const r0 = earthRadius;
-  const initialPos = new Vector3D(r0 * Math.cos(latRad), 0, r0 * Math.sin(latRad));
+  const initialPos = new Vector3D(r0, 0, 0);
 
-  // Initial surface velocity due to Earth rotation: v = omega x r
-  const initialVel = new Vector3D(0, 7.292115e-5 * initialPos.x, 0);
+  // Initial surface velocity due to Earth rotation at launch latitude: v = omega x r
+  const vRot = 7.292115e-5 * r0 * Math.cos(latRad);
+  const initialVel = new Vector3D(0, vRot, 0);
 
-  // Initial attitude: pointing vertical (upward along radial position vector)
-  const initialAtt = Quaternion.fromAxisAngle(new Vector3D(0, 1, 0), -latRad);
+  // Initial attitude: pointing straight up along +X (local vertical)
+  const initialAtt = Quaternion.identity();
 
   currentState = {
     time: 0,
@@ -158,11 +159,17 @@ function physicsStep(): void {
     celestialBody
   );
 
-  // Consume propellant
+  // Consume propellant and auto-stage on burnout
   if (massFlow > 0) {
     const hasFuel = stagingController.consumePropellant(massFlow * dt);
     if (!hasFuel) {
       emitEvent('mainEngineCutoff', currentState.altitude, 'Main Engine Cut-Off (MECO)');
+      // Auto-stage if upper stage exists
+      if (stagingController.activeStageIndex < stagingController.stages.length - 1) {
+        const shedMass = stagingController.separateStage();
+        currentState.mass = Math.max(rocketProps.dryMass, currentState.mass - shedMass);
+        emitEvent('stageSeparation', currentState.altitude, `Stage ${stagingController.activeStageIndex} Separated & Next Stage Ignited`);
+      }
     }
   }
 
@@ -190,7 +197,15 @@ function physicsStep(): void {
   // Build Telemetry Frame
   const kepler = stateVectorsToKeplerian(currentState.position, currentState.velocity, celestialBody);
   const atmo = computeISA(currentState.altitude);
-  const euler = currentState.attitude.toEulerDegrees();
+
+  // Compute local vertical pitch angle (0 deg = straight up, 90 deg = horizontal)
+  const upVec = currentState.position.normalize();
+  const forwardVec = currentState.attitude.rotateVector(new Vector3D(1, 0, 0)).normalize();
+  const localPitchDeg = Math.acos(Math.max(-1, Math.min(1, upVec.dot(forwardVec)))) * (180 / Math.PI);
+
+  // Surface-relative speed (subtracting Earth's rotational velocity)
+  const vAtmo = new Vector3D(-7.292115e-5 * currentState.position.y, 7.292115e-5 * currentState.position.x, 0);
+  const surfaceSpeed = currentState.velocity.subtract(vAtmo).magnitude();
 
   const frame: TelemetryFrame = {
     timestamp: currentState.time,
@@ -202,7 +217,7 @@ function physicsStep(): void {
     velocityZ: currentState.velocity.z,
     altitude: currentState.altitude,
     speed: currentState.velocity.magnitude(),
-    surfaceSpeed: currentState.velocity.magnitude(),
+    surfaceSpeed,
     mach: currentState.mach,
     dynamicPressure: currentState.dynamicPressure,
     acceleration: currentState.thrust / Math.max(1, currentState.mass),
@@ -210,16 +225,16 @@ function physicsStep(): void {
     axialAcceleration: currentState.thrust / Math.max(1, currentState.mass),
     thrust: currentState.thrust,
     massFlowRate: massFlow,
-    isp: 300,
+    isp: stage?.engines[0]?.parameters.ispVacuum || 300,
     totalMass: currentState.mass,
     propellantMass: stage ? stage.currentPropellantMass : 0,
     dryMass: rocketProps.dryMass,
-    pitch: euler.pitch,
-    yaw: euler.yaw,
-    roll: euler.roll,
+    pitch: localPitchDeg,
+    yaw: 0,
+    roll: 0,
     angleOfAttack: 0,
     downrange: currentState.downrange,
-    flightPathAngle: 90.0 - euler.pitch,
+    flightPathAngle: 90.0 - localPitchDeg,
     atmosphericPressure: atmo.pressure,
     atmosphericDensity: atmo.density,
     temperature: atmo.temperature,

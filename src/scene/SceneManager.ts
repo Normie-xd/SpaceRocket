@@ -1,10 +1,12 @@
 /**
  * Three.js Scene Manager
- * 
- * Manages the WebGL rendering pipeline, PBR lighting, and multi-mode camera system:
- * - Camera modes: 'follow' (chase cam), 'orbit' (interactive 360 inspect), 'launchpad' (pad view), 'free'
- * - High dynamic range tone mapping (ACESFilmicToneMapping)
- * - Anti-aliasing and depth buffer precision for multi-kilometer scale scenes
+ *
+ * Manages the WebGL rendering pipeline, PBR lighting, atmospheric fog,
+ * and smooth multi-mode camera system:
+ * - 'follow': Delta-locked chase cam with interactive orbit & zoom (never loses fast rockets)
+ * - 'orbit': Interactive 360° spherical inspect around rocket
+ * - 'launchpad': Ground tracking camera looking up from the pad perimeter
+ * - 'free': External camera control
  */
 
 import * as THREE from 'three';
@@ -23,16 +25,20 @@ export class SceneManager {
   public renderer: THREE.WebGLRenderer;
   public cameraMode: CameraMode = 'follow';
 
-  // Camera targets & offsets
+  // Camera targets & spherical orbit parameters (shared by orbit & follow modes)
   public targetPosition: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
-  public followOffset: THREE.Vector3 = new THREE.Vector3(0, 5, 25);
-  public orbitRadius: number = 25;
-  public orbitTheta: number = 0; // Azimuthal angle
-  public orbitPhi: number = Math.PI / 4; // Polar angle
+  private prevTargetPosition: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
+  public followOffset: THREE.Vector3 = new THREE.Vector3(35, 18, 55);
+  public orbitRadius: number = 65;
+  public targetOrbitRadius: number = 65;
+  public orbitTheta: number = 0.65;
+  public orbitPhi: number = 1.25;
 
-  // Lighting
+  // Lighting & Fog
   public sunLight: THREE.DirectionalLight;
+  public hemiLight: THREE.HemisphereLight;
   public ambientLight: THREE.AmbientLight;
+  public fog: THREE.FogExp2;
 
   private isDragging: boolean = false;
   private previousMousePosition: { x: number; y: number } = { x: 0, y: 0 };
@@ -42,44 +48,52 @@ export class SceneManager {
   constructor(options: SceneManagerOptions) {
     const { canvas, width, height } = options;
 
-    // 1. Scene setup
+    // 1. Scene setup with sea-level coastal atmospheric haze
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x050508);
+    this.scene.background = new THREE.Color(0x6ea8d9);
+    this.fog = new THREE.FogExp2(0x8bbde6, 0.00018);
+    this.scene.fog = this.fog;
 
-    // 2. Camera setup (near: 0.1m, far: 50,000,000m for space scale)
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 50_000_000);
-    this.camera.position.set(0, 5, 30);
+    // 2. Camera setup (near: 0.2m, far: 50,000,000m for orbital scale)
+    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.2, 50_000_000);
+    this.camera.position.set(35, 22, 60);
 
     // 3. Renderer setup
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      logarithmicDepthBuffer: true // Prevents z-fighting across planetary scales
+      logarithmicDepthBuffer: true
     });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // 4. Celestial Sun & Ambient Lighting
-    this.sunLight = new THREE.DirectionalLight(0xfffaed, 2.5);
-    this.sunLight.position.set(100, 300, 150);
+    // 4. Sunlight, Sky/Ground Hemisphere & Ambient Fill
+    this.sunLight = new THREE.DirectionalLight(0xfff6e5, 3.2);
+    this.sunLight.position.set(180, 260, 180);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 1000;
-    this.sunLight.shadow.bias = -0.0001;
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 900;
+    this.sunLight.shadow.camera.left = -140;
+    this.sunLight.shadow.camera.right = 140;
+    this.sunLight.shadow.camera.top = 140;
+    this.sunLight.shadow.camera.bottom = -140;
+    this.sunLight.shadow.bias = -0.0004;
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
 
-    // Ambient space light (soft Earth-reflected / starlight fill)
-    this.ambientLight = new THREE.AmbientLight(0x1a1a2e, 0.4);
+    this.hemiLight = new THREE.HemisphereLight(0x9ad0ff, 0x3b4d36, 0.9);
+    this.scene.add(this.hemiLight);
+
+    this.ambientLight = new THREE.AmbientLight(0x2d354d, 0.35);
     this.scene.add(this.ambientLight);
 
-    // Setup input listeners for orbit camera
     this.setupInputHandlers(canvas);
   }
 
@@ -95,8 +109,8 @@ export class SceneManager {
       const deltaX = e.clientX - this.previousMousePosition.x;
       const deltaY = e.clientY - this.previousMousePosition.y;
 
-      this.orbitTheta -= deltaX * 0.008;
-      this.orbitPhi = Math.max(0.05, Math.min(Math.PI - 0.05, this.orbitPhi + deltaY * 0.008));
+      this.orbitTheta -= deltaX * 0.007;
+      this.orbitPhi = Math.max(0.08, Math.min(Math.PI - 0.08, this.orbitPhi + deltaY * 0.007));
 
       this.previousMousePosition = { x: e.clientX, y: e.clientY };
     });
@@ -105,10 +119,15 @@ export class SceneManager {
       this.isDragging = false;
     });
 
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.orbitRadius = Math.max(3, Math.min(500, this.orbitRadius * (1.0 + e.deltaY * 0.001)));
-    }, { passive: false });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const factor = 1.0 + e.deltaY * 0.0012;
+        this.targetOrbitRadius = Math.max(8, Math.min(1200, this.targetOrbitRadius * factor));
+      },
+      { passive: false }
+    );
   }
 
   public setCameraMode(mode: CameraMode): void {
@@ -119,41 +138,66 @@ export class SceneManager {
     this.targetPosition.copy(pos);
   }
 
-  public updateCamera(): void {
+  /**
+   * Update atmospheric fog and lighting intensity based on altitude (meters)
+   */
+  public updateAtmosphere(altitudeMeters: number): void {
+    const altRatio = Math.max(0, Math.min(1, altitudeMeters / 35_000));
+    // Exponential fog fades out cleanly as rocket climbs into stratosphere
+    this.fog.density = 0.00016 * Math.pow(1 - altRatio, 2.5);
+    // Reduce ground bounce light in space so shadowed side of rocket looks crisp
+    this.hemiLight.intensity = 0.9 * (1 - altRatio * 0.85);
+    // Disable shadows far above ground to avoid shadow frustum artifacts
+    this.sunLight.castShadow = altitudeMeters < 1200;
+  }
+
+  public updateCamera(delta: number): void {
+    // Smooth zoom interpolation
+    const zoomLerp = 1 - Math.exp(-10 * Math.min(delta, 0.1));
+    this.orbitRadius += (this.targetOrbitRadius - this.orbitRadius) * zoomLerp;
+
+    // Delta-translate camera with target so high-speed rockets never outrun the camera
+    const targetDelta = this.targetPosition.clone().sub(this.prevTargetPosition);
+    this.prevTargetPosition.copy(this.targetPosition);
+
+    const sinPhi = Math.sin(this.orbitPhi);
+    const cosPhi = Math.cos(this.orbitPhi);
+    const sinTheta = Math.sin(this.orbitTheta);
+    const cosTheta = Math.cos(this.orbitTheta);
+
+    const sphericalOffset = new THREE.Vector3(
+      this.orbitRadius * sinPhi * sinTheta,
+      this.orbitRadius * cosPhi,
+      this.orbitRadius * sinPhi * cosTheta
+    );
+
     switch (this.cameraMode) {
       case 'follow': {
-        // Smoothly chase the rocket from behind and above
-        const desiredPos = this.targetPosition.clone().add(this.followOffset);
-        this.camera.position.lerp(desiredPos, 0.1);
+        // Move camera immediately with rocket translation, then smoothly damp relative offset
+        this.camera.position.add(targetDelta);
+        const desiredPos = this.targetPosition.clone().add(sphericalOffset);
+        const damp = 1 - Math.exp(-12 * Math.min(delta, 0.1));
+        this.camera.position.lerp(desiredPos, damp);
         this.camera.lookAt(this.targetPosition);
         break;
       }
 
       case 'orbit': {
-        // Spherical orbit coordinates around target
-        const sinPhi = Math.sin(this.orbitPhi);
-        const cosPhi = Math.cos(this.orbitPhi);
-        const sinTheta = Math.sin(this.orbitTheta);
-        const cosTheta = Math.cos(this.orbitTheta);
-
-        const camX = this.targetPosition.x + this.orbitRadius * sinPhi * sinTheta;
-        const camY = this.targetPosition.y + this.orbitRadius * cosPhi;
-        const camZ = this.targetPosition.z + this.orbitRadius * sinPhi * cosTheta;
-
-        this.camera.position.set(camX, camY, camZ);
+        const desiredPos = this.targetPosition.clone().add(sphericalOffset);
+        this.camera.position.copy(desiredPos);
         this.camera.lookAt(this.targetPosition);
         break;
       }
 
       case 'launchpad': {
-        // Ground camera looking up at the rocket
-        this.camera.position.set(20, 2, 40);
+        // Fixed pad perimeter tracking camera with dynamic zoom as rocket climbs
+        const padCamPos = new THREE.Vector3(55, 6, 85);
+        this.camera.position.lerp(padCamPos, 0.15);
         this.camera.lookAt(this.targetPosition);
         break;
       }
 
       case 'free':
-        // Left free to external controls
         break;
     }
   }
@@ -166,20 +210,16 @@ export class SceneManager {
     let lastTime = performance.now();
 
     const loop = (currentTime: number) => {
-      const delta = (currentTime - lastTime) / 1000.0;
+      const delta = Math.min(0.1, (currentTime - lastTime) / 1000.0);
       lastTime = currentTime;
 
-      // Update camera
-      this.updateCamera();
+      this.updateCamera(delta);
 
-      // Trigger user callbacks
       for (const cb of this.onRenderCallbacks) {
         cb(delta);
       }
 
-      // Render scene
       this.renderer.render(this.scene, this.camera);
-
       this.animationFrameId = requestAnimationFrame(loop);
     };
 
