@@ -45,9 +45,17 @@ export const ComponentInspector: React.FC<ComponentInspectorProps> = ({
         <button
           className="btn-ghost"
           onClick={() => onDelete(component.id)}
-          style={{ color: 'var(--accent-red)', fontSize: 12 }}
+          title="Delete this component"
+          style={{
+            color: '#ef4444',
+            fontSize: 12,
+            border: '1px solid rgba(239, 68, 68, 0.4)',
+            background: 'rgba(239, 68, 68, 0.08)',
+            padding: '4px 10px',
+            borderRadius: 'var(--radius-sm)'
+          }}
         >
-          Remove
+          🗑 Delete
         </button>
       </div>
 

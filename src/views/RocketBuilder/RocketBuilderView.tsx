@@ -206,12 +206,13 @@ export const RocketBuilderView: React.FC<RocketBuilderViewProps> = ({ onBack, on
                     </div>
                   </div>
 
-                  {/* Ordering actions */}
-                  <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
+                  {/* Ordering & delete actions */}
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
                     <button
                       className="btn-ghost"
                       disabled={idx === 0}
                       onClick={() => handleMove(idx, 'up')}
+                      title="Move up"
                       style={{ padding: '2px 6px', fontSize: 11, opacity: idx === 0 ? 0.3 : 1 }}
                     >
                       ▲
@@ -220,9 +221,30 @@ export const RocketBuilderView: React.FC<RocketBuilderViewProps> = ({ onBack, on
                       className="btn-ghost"
                       disabled={idx === activeDesign.components.length - 1}
                       onClick={() => handleMove(idx, 'down')}
+                      title="Move down"
                       style={{ padding: '2px 6px', fontSize: 11, opacity: idx === activeDesign.components.length - 1 ? 0.3 : 1 }}
                     >
                       ▼
+                    </button>
+                    <button
+                      className="btn-ghost"
+                      onClick={() => {
+                        removeComponent(comp.id);
+                        if (selectedComponentId === comp.id) {
+                          setSelectedComponentId(null);
+                        }
+                      }}
+                      title="Delete component"
+                      aria-label={`Delete ${comp.name}`}
+                      style={{
+                        padding: '2px 7px',
+                        fontSize: 12,
+                        color: '#ef4444',
+                        border: '1px solid rgba(239, 68, 68, 0.35)',
+                        borderRadius: 'var(--radius-sm)'
+                      }}
+                    >
+                      ✕
                     </button>
                   </div>
                 </div>
