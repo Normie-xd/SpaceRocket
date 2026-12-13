@@ -11,16 +11,19 @@
  */
 
 import * as THREE from 'three';
+import type { CelestialBody } from '../../types/celestial';
+import { BODY_VISUAL_THEMES } from '../bodies/CelestialBodyMesh';
 
-export function createLaunchPad(): THREE.Group {
+export function createLaunchPad(body: CelestialBody = 'earth'): THREE.Group {
   const padGroup = new THREE.Group();
+  const theme = BODY_VISUAL_THEMES[body] || BODY_VISUAL_THEMES.earth;
 
-  // 1. Expansive Coastal Ocean (extends to atmospheric fog horizon)
+  // 1. Expansive Ocean / Outer Horizon Plain
   const oceanGeo = new THREE.CircleGeometry(18_000, 64);
   const oceanMat = new THREE.MeshStandardMaterial({
-    color: 0x164a70,
-    roughness: 0.28,
-    metalness: 0.35
+    color: theme.oceanColor,
+    roughness: theme.hasOcean ? 0.28 : 0.92,
+    metalness: theme.hasOcean ? 0.35 : 0.04
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.rotation.x = -Math.PI / 2;
@@ -28,10 +31,10 @@ export function createLaunchPad(): THREE.Group {
   ocean.receiveShadow = true;
   padGroup.add(ocean);
 
-  // 2. Sandy Shoreline Ring
+  // 2. Sandy Shoreline / Outer Regolith Ring
   const beachGeo = new THREE.CircleGeometry(2150, 56);
   const beachMat = new THREE.MeshStandardMaterial({
-    color: 0xc2b280,
+    color: theme.shoreColor,
     roughness: 0.92,
     metalness: 0.02
   });
@@ -41,10 +44,10 @@ export function createLaunchPad(): THREE.Group {
   beach.receiveShadow = true;
   padGroup.add(beach);
 
-  // 3. Coastal Scrubland & Grass Terrain
+  // 3. Local Surface Terrain
   const terrainGeo = new THREE.CircleGeometry(1950, 56);
   const terrainMat = new THREE.MeshStandardMaterial({
-    color: 0x3b4f34,
+    color: theme.terrainColor,
     roughness: 0.95,
     metalness: 0.03
   });

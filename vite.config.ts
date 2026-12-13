@@ -38,7 +38,16 @@ export default defineConfig({
     target: ['es2021', 'chrome100'],
     // Don't minify for debug builds
     minify: !process.env.TAURI_DEBUG ? 'esbuild' : false,
-    sourcemap: !!process.env.TAURI_DEBUG
+    sourcemap: !!process.env.TAURI_DEBUG,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ['three'],
+          recharts: ['recharts'],
+          vendor: ['react', 'react-dom', 'zustand']
+        }
+      }
+    }
   },
 
   // Allow importing GLSL shader files (Phase 4+)

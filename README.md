@@ -61,10 +61,17 @@ npm run dev
 
 > Or run the Vite frontend preview standalone: `npm run dev:vite`
 
-### Build Installer
+### Build Installers (Windows x64 & ARM64)
 ```bash
-npm run build
+# Windows x64 (.exe / .msi)
+npm run tauri build -- --target x86_64-pc-windows-msvc
+
+# Windows ARM64 (.exe / .msi) — add the target once first:
+rustup target add aarch64-pc-windows-msvc
+npm run tauri build -- --target aarch64-pc-windows-msvc
 ```
+
+Installers are output to `src-tauri/target/<target>/release/bundle/`.
 
 ---
 
@@ -80,6 +87,8 @@ npm run build
 - [x] **Phase 7** — Documentation System
 - [x] **Phase 8** — Post-Flight Analysis & Export
 - [x] **Phase 9** — Settings, Shortcuts & Polish
+- [x] **Phase 10** — 3D Visual Overhaul, Multi-Body Planets/Skies, Visual Stage Separation & Trajectory Ribbon
+- [x] **Phase 11** — Programmable Flight Computer (Custom Pitch Curves & Burn Sequencer) + Expanded Docs
 
 ## Project Documentation Links
 

@@ -18,6 +18,7 @@
 export * from './SceneManager';
 export * from './bodies/Starfield';
 export * from './bodies/Earth';
+export * from './bodies/CelestialBodyMesh';
 export * from './environment/LaunchPad';
 export * from './environment/DynamicSky';
 export * from './rocket/ProceduralRocketMesh';

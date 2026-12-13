@@ -14,6 +14,7 @@ import { StagingController } from './propulsion/StagingController';
 import { stateVectorsToKeplerian } from './dynamics/OrbitalMechanics';
 import { computeISA } from './atmosphere/ISA';
 import { computeEnginePerformance } from './propulsion/Engine';
+import { evaluateBurnSequence, evaluatePitchProgram } from './guidance/FlightComputer';
 import type { TelemetryFrame, SimulationEvent, FlightProgram } from '../types/simulation';
 import type { RocketDesign } from '../types/rocket';
 import { CELESTIAL_BODIES, type CelestialBody } from '../types/celestial';
@@ -132,30 +133,16 @@ function physicsStep(): void {
   if (!currentState || !rocketProps || !stagingController) return;
 
   // Evaluate Programmable Burn Sequence Events
-  if (activeFlightProgram && activeFlightProgram.mode === 'custom_program') {
-    for (const ev of activeFlightProgram.burnSequence) {
-      if (firedBurnEvents.has(ev.id)) continue;
-      const metric = ev.triggerType === 'time' ? currentState.time : currentState.altitude;
-      if (metric >= ev.triggerValue) {
-        firedBurnEvents.add(ev.id);
-        if (ev.action === 'throttle') {
-          commandedThrottle = Math.max(0, Math.min(1, ev.throttle));
-          emitEvent('custom', currentState.altitude, `Flight Computer: ${ev.name} (Throttle ${Math.round(commandedThrottle * 100)}%)`);
-        } else if (ev.action === 'cutoff') {
-          commandedThrottle = 0;
-          emitEvent('mainEngineCutoff', currentState.altitude, `Programmed Cutoff: ${ev.name}`);
-        } else if (ev.action === 'ignite') {
-          commandedThrottle = Math.max(0.05, Math.min(1, ev.throttle || 1.0));
-          emitEvent('secondStageIgnition', currentState.altitude, `Programmed Ignition: ${ev.name}`);
-        } else if (ev.action === 'stage') {
-          if (stagingController.activeStageIndex < stagingController.stages.length - 1) {
-            const shedMass = stagingController.separateStage();
-            currentState.mass = Math.max(rocketProps.dryMass, currentState.mass - shedMass);
-            emitEvent('stageSeparation', currentState.altitude, `Programmed Stage Separation: ${ev.name}`);
-          }
-        }
-      }
-    }
+  const burnResult = evaluateBurnSequence(activeFlightProgram, currentState.time, currentState.altitude, firedBurnEvents);
+  if (burnResult.newThrottle !== null) {
+    commandedThrottle = burnResult.newThrottle;
+  }
+  for (const item of burnResult.triggeredEvents) {
+    emitEvent(item.eventType, currentState.altitude, item.description);
+  }
+  if (burnResult.shouldStage && stagingController.activeStageIndex < stagingController.stages.length - 1) {
+    const shedMass = stagingController.separateStage();
+    currentState.mass = Math.max(rocketProps.dryMass, currentState.mass - shedMass);
   }
 
   const stage = stagingController.getActiveStage();
@@ -171,38 +158,7 @@ function physicsStep(): void {
   }
 
   // Guidance: Custom Programmable Pitch Curve OR Auto Gravity Turn
-  let targetPitch = 0;
-  const alt = currentState.altitude;
-
-  if (activeFlightProgram && activeFlightProgram.mode === 'custom_program' && activeFlightProgram.pitchProgram.length > 0) {
-    const wps = [...activeFlightProgram.pitchProgram].sort((a, b) => a.triggerValue - b.triggerValue);
-    const firstMetric = wps[0].triggerType === 'time' ? currentState.time : alt;
-    if (firstMetric <= wps[0].triggerValue) {
-      targetPitch = wps[0].targetPitchDeg;
-    } else if (firstMetric >= wps[wps.length - 1].triggerValue) {
-      targetPitch = wps[wps.length - 1].targetPitchDeg;
-    } else {
-      for (let i = 0; i < wps.length - 1; i++) {
-        const w0 = wps[i];
-        const w1 = wps[i + 1];
-        const m0 = w0.triggerType === 'time' ? currentState.time : alt;
-        if (m0 >= w0.triggerValue && m0 <= w1.triggerValue) {
-          const span = Math.max(1e-6, w1.triggerValue - w0.triggerValue);
-          const frac = (m0 - w0.triggerValue) / span;
-          targetPitch = w0.targetPitchDeg + frac * (w1.targetPitchDeg - w0.targetPitchDeg);
-          break;
-        }
-      }
-    }
-  } else {
-    // Default Auto Gravity Turn: pitch over gently between 1 km and 70 km
-    if (alt > 1000 && alt < 70000) {
-      const fraction = (alt - 1000) / 69000;
-      targetPitch = 85.0 * Math.sqrt(fraction);
-    } else if (alt >= 70000) {
-      targetPitch = 85.0;
-    }
-  }
+  const targetPitch = evaluatePitchProgram(activeFlightProgram, currentState.time, currentState.altitude);
 
   const guidance: GuidanceCommand = {
     throttle: stage?.isSpent ? 0.0 : commandedThrottle,

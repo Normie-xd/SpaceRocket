@@ -129,6 +129,8 @@ export const SimulationView: React.FC<SimulationViewProps> = ({ onBack }) => {
       {/* 3D Visual Viewport */}
       <Viewport3D
         design={design}
+        body={activeCelestialBody || 'earth'}
+        activeStage={latestFrame?.activeStage || 0}
         rocketAltitude={latestFrame?.altitude || 0}
         rocketPitchDeg={latestFrame?.pitch || 0}
         rocketYawDeg={latestFrame?.yaw || 0}

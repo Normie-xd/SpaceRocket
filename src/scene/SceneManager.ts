@@ -10,6 +10,8 @@
  */
 
 import * as THREE from 'three';
+import type { CelestialBody } from '../types/celestial';
+import { BODY_VISUAL_THEMES } from './bodies/CelestialBodyMesh';
 
 export type CameraMode = 'follow' | 'orbit' | 'launchpad' | 'free';
 
@@ -39,6 +41,9 @@ export class SceneManager {
   public hemiLight: THREE.HemisphereLight;
   public ambientLight: THREE.AmbientLight;
   public fog: THREE.FogExp2;
+  private baseFogDensity: number = 0.00016;
+  private bodyKarmanLine: number = 75_000;
+  private baseHemiIntensity: number = 0.9;
 
   private isDragging: boolean = false;
   private previousMousePosition: { x: number; y: number } = { x: 0, y: 0 };
@@ -139,15 +144,28 @@ export class SceneManager {
   }
 
   /**
+   * Configure fog, hemisphere lighting, and atmosphere scale for the active celestial body.
+   */
+  public setBodyAtmosphere(body: CelestialBody): void {
+    const theme = BODY_VISUAL_THEMES[body] || BODY_VISUAL_THEMES.earth;
+    this.fog.color.setHex(theme.fogColor);
+    this.baseFogDensity = theme.fogDensity;
+    this.fog.density = theme.fogDensity;
+    this.bodyKarmanLine = theme.karmanLine;
+    this.hemiLight.color.setHex(theme.hemiSky);
+    this.hemiLight.groundColor.setHex(theme.hemiGround);
+    this.baseHemiIntensity = theme.fogDensity > 0 ? 0.9 : 0.45;
+    this.hemiLight.intensity = this.baseHemiIntensity;
+    this.scene.background = new THREE.Color(theme.fogColor);
+  }
+
+  /**
    * Update atmospheric fog and lighting intensity based on altitude (meters)
    */
   public updateAtmosphere(altitudeMeters: number): void {
-    const altRatio = Math.max(0, Math.min(1, altitudeMeters / 35_000));
-    // Exponential fog fades out cleanly as rocket climbs into stratosphere
-    this.fog.density = 0.00016 * Math.pow(1 - altRatio, 2.5);
-    // Reduce ground bounce light in space so shadowed side of rocket looks crisp
-    this.hemiLight.intensity = 0.9 * (1 - altRatio * 0.85);
-    // Disable shadows far above ground to avoid shadow frustum artifacts
+    const altRatio = this.bodyKarmanLine <= 10 ? 1 : Math.max(0, Math.min(1, altitudeMeters / (this.bodyKarmanLine * 0.55)));
+    this.fog.density = this.baseFogDensity * Math.pow(1 - altRatio, 2.5);
+    this.hemiLight.intensity = this.baseHemiIntensity * (1 - altRatio * 0.85);
     this.sunLight.castShadow = altitudeMeters < 1200;
   }
 
